@@ -5,6 +5,7 @@ import type {
   AppUserState,
   CategoryId,
   EqualScopeItem,
+  LineItem,
   VendorId,
   VendorOption,
   VendorQuotation,
@@ -16,6 +17,8 @@ export interface OptionDeltaDetail {
   delta: number;
   isChangedFromDefault: boolean;
   displaySelection: string;
+  /** True if the underlying base item(s) were turned OFF in the full line-item list */
+  overriddenByLineExclusion: boolean;
 }
 
 export interface EqualScopeLineResult {
@@ -34,21 +37,25 @@ export interface VendorCalculationResult {
   baseOfficialExVat: number;
   /** Sum of original line items by normalized category */
   baseCategoryTotals: Record<CategoryId, number>;
-  /** Sum of line items + option deltas (+ overhead delta on etc_overhead) by normalized category */
+  /** Sum of line items + option deltas + excluded base items (+ overhead delta) by category */
   adjustedCategoryTotals: Record<CategoryId, number>;
   /** Sum of category totals + equal-scope adjustments (when enabled) */
   finalCategoryTotals: Record<CategoryId, number>;
   /** Detailed deltas for each vendor option */
   optionDetails: OptionDeltaDetail[];
-  /** Sum of all option deltas (before overhead scaling) */
+  /** Sum of all vendor option deltas (before overhead scaling) */
   optionDeltaTotal: number;
-  /** Sum of option deltas that affect percentage-based overhead */
+  /** Excluded base line items (excluding any already handled by a turned-off ToggleOption) */
+  excludedItems: LineItem[];
+  /** Sum of deductions from excluded base line items (always <= 0) */
+  excludedItemsDeltaTotal: number;
+  /** Sum of deltas (options + excluded direct items) that affect percentage-based overhead */
   overheadEligibleDelta: number;
   /** Auto-scaled indirect cost delta (Zinoa 19%, Wooa 4%) */
   overheadDelta: number;
   /** Sum of enabled custom user adjustments */
   customAdjustmentTotal: number;
-  /** Subtotal after vendor options + overhead + custom adjustments (before equal-scope) */
+  /** Subtotal after vendor options + excluded base items + overhead + custom adjustments (before equal-scope) */
   quoteWithOptionsExVat: number;
   /** Per-item equal-scope breakdown */
   equalScopeDetails: EqualScopeLineResult[];
@@ -62,6 +69,8 @@ export interface VendorCalculationResult {
   finalIncVat: number;
   /** Number of options modified from vendor default */
   modifiedOptionCount: number;
+  /** Number of base line items turned OFF */
+  excludedItemCount: number;
 }
 
 export function getDefaultOptionValue(opt: VendorOption): boolean | string | number {
@@ -72,6 +81,7 @@ export function getDefaultOptionValue(opt: VendorOption): boolean | string | num
 
 export function createDefaultUserState(): AppUserState {
   const optionValues = {} as AppUserState['optionValues'];
+  const excludedLineItems = {} as AppUserState['excludedLineItems'];
   const vendorMemos = {} as AppUserState['vendorMemos'];
   const checkedItems = {} as AppUserState['checkedItems'];
   const customAdjustments = {} as AppUserState['customAdjustments'];
@@ -81,6 +91,7 @@ export function createDefaultUserState(): AppUserState {
     for (const opt of vendor.options) {
       optionValues[vendor.id][opt.id] = getDefaultOptionValue(opt);
     }
+    excludedLineItems[vendor.id] = {};
     vendorMemos[vendor.id] = '';
     checkedItems[vendor.id] = {};
     customAdjustments[vendor.id] = [];
@@ -97,14 +108,15 @@ export function createDefaultUserState(): AppUserState {
   }
 
   return {
-    version: 1,
+    version: 2,
     optionValues,
+    excludedLineItems,
     linkOverhead: true,
     applyEqualScope: false,
     equalScopeEnabled,
     equalScopeEstimates,
     equalScopeVendorOverrides,
-    showVatIncludedPrimary: false, // VAT 별도 기본 표시 (사용자 선택)
+    showVatIncludedPrimary: false, // VAT 별도 기본 표시
     vendorMemos,
     checkedItems,
     customAdjustments,
@@ -113,9 +125,26 @@ export function createDefaultUserState(): AppUserState {
 
 export function computeOptionDelta(
   opt: VendorOption,
-  rawValue: boolean | string | number | undefined
+  rawValue: boolean | string | number | undefined,
+  excludedMap: Record<string, boolean>
 ): OptionDeltaDetail {
   const currentValue = rawValue !== undefined ? rawValue : getDefaultOptionValue(opt);
+
+  // If a ChoiceOption's underlying base item(s) were turned OFF in the base item list,
+  // don't also apply an upgrade/downgrade delta on top of an excluded item.
+  if (opt.kind === 'choice' && opt.linkedItemIds && opt.linkedItemIds.length > 0) {
+    const allExcluded = opt.linkedItemIds.every((id) => Boolean(excludedMap[id]));
+    if (allExcluded) {
+      return {
+        option: opt,
+        currentValue,
+        delta: 0,
+        isChangedFromDefault: false,
+        displaySelection: '기본 항목 제외됨',
+        overriddenByLineExclusion: true,
+      };
+    }
+  }
 
   if (opt.kind === 'toggle') {
     const isOn = Boolean(currentValue);
@@ -131,6 +160,7 @@ export function computeOptionDelta(
       delta,
       isChangedFromDefault: isOn !== opt.includedByDefault,
       displaySelection: isOn ? '선택됨' : '미선택',
+      overriddenByLineExclusion: false,
     };
   }
 
@@ -147,6 +177,7 @@ export function computeOptionDelta(
       delta,
       isChangedFromDefault: selectedChoice.id !== opt.defaultChoiceId,
       displaySelection: selectedChoice.label,
+      overriddenByLineExclusion: false,
     };
   }
 
@@ -159,6 +190,7 @@ export function computeOptionDelta(
     delta,
     isChangedFromDefault: qty !== opt.defaultQty,
     displaySelection: `${qty}${opt.unit}`,
+    overriddenByLineExclusion: false,
   };
 }
 
@@ -190,7 +222,9 @@ export function calculateVendor(
     finalCategoryTotals[cat.id] = 0;
   }
 
+  const itemById = new Map<string, LineItem>();
   for (const item of vendor.items) {
+    itemById.set(item.id, item);
     if (item.amount !== null) {
       baseCategoryTotals[item.category] += item.amount;
     }
@@ -201,13 +235,17 @@ export function calculateVendor(
   }
 
   const vendorOptionState = state.optionValues[vendor.id] ?? {};
+  const excludedMap = state.excludedLineItems[vendor.id] ?? {};
+
+  // Track which base LineItem IDs are ALREADY turned OFF by a vendor ToggleOption (includedByDefault: true)
+  const itemIdsExcludedByToggleOption = new Set<string>();
   const optionDetails: OptionDeltaDetail[] = [];
   let optionDeltaTotal = 0;
   let overheadEligibleDelta = 0;
   let modifiedOptionCount = 0;
 
   for (const opt of vendor.options) {
-    const detail = computeOptionDelta(opt, vendorOptionState[opt.id]);
+    const detail = computeOptionDelta(opt, vendorOptionState[opt.id], excludedMap);
     optionDetails.push(detail);
     optionDeltaTotal += detail.delta;
     if (opt.affectsOverhead) {
@@ -217,10 +255,53 @@ export function calculateVendor(
       modifiedOptionCount += 1;
     }
     adjustedCategoryTotals[opt.category] += detail.delta;
+
+    if (
+      opt.kind === 'toggle' &&
+      opt.includedByDefault &&
+      !Boolean(detail.currentValue) &&
+      opt.linkedItemIds
+    ) {
+      for (const id of opt.linkedItemIds) {
+        itemIdsExcludedByToggleOption.add(id);
+      }
+    }
   }
 
+  // Apply base LineItem exclusions (guarding against double-counting with turned-off ToggleOptions)
+  const excludedItems: LineItem[] = [];
+  let excludedItemsDeltaTotal = 0;
+
+  for (const item of vendor.items) {
+    if (item.amount === null || item.amount === 0) continue;
+    const isExcluded = Boolean(excludedMap[item.id]);
+    if (!isExcluded) continue;
+    if (itemIdsExcludedByToggleOption.has(item.id)) {
+      // Already subtracted via the linked ToggleOption
+      continue;
+    }
+    excludedItems.push(item);
+    excludedItemsDeltaTotal -= item.amount;
+    adjustedCategoryTotals[item.category] -= item.amount;
+    if (!item.isOverhead) {
+      overheadEligibleDelta -= item.amount;
+    }
+  }
+
+  // Percentage-based indirect overhead scaling (Zinoa 19%, Wooa 4%)
+  // If the user explicitly turned off ALL overhead line items themselves, don't scale overhead.
+  const overheadLineItems = vendor.items.filter((it) => it.isOverhead && (it.amount ?? 0) > 0);
+  const allOverheadTurnedOff =
+    overheadLineItems.length > 0 &&
+    overheadLineItems.every((it) => Boolean(excludedMap[it.id]));
+
   let overheadDelta = 0;
-  if (state.linkOverhead && vendor.overheadRule && overheadEligibleDelta !== 0) {
+  if (
+    state.linkOverhead &&
+    vendor.overheadRule &&
+    overheadEligibleDelta !== 0 &&
+    !allOverheadTurnedOff
+  ) {
     overheadDelta = Math.round(overheadEligibleDelta * vendor.overheadRule.rate);
     adjustedCategoryTotals.etc_overhead += overheadDelta;
   }
@@ -232,13 +313,17 @@ export function calculateVendor(
   adjustedCategoryTotals.etc_overhead += customAdjustmentTotal;
 
   const quoteWithOptionsExVat =
-    vendor.officialTotalExVat + optionDeltaTotal + overheadDelta + customAdjustmentTotal;
+    vendor.officialTotalExVat +
+    optionDeltaTotal +
+    excludedItemsDeltaTotal +
+    overheadDelta +
+    customAdjustmentTotal;
 
   for (const cat of CATEGORIES) {
     finalCategoryTotals[cat.id] = adjustedCategoryTotals[cat.id];
   }
 
-  // Equal-scope calculation
+  // Equal-scope calculation across ALL 42 normalized scope items
   const equalScopeDetails: EqualScopeLineResult[] = [];
   let rawEqualScopeTotal = 0;
 
@@ -248,7 +333,38 @@ export function calculateVendor(
     const vStatus = scopeItem.vendorStatus[vendor.id];
     const override = state.equalScopeVendorOverrides[scopeItem.id]?.[vendor.id];
 
-    // Determine whether this vendor currently satisfies this scope item (taking options into account)
+    // Calculate how much of this scope's base items are STILL ACTIVE (not excluded in OptionSimulator)
+    let activeLinkedBaseAmount: number | null = null;
+    let allLinkedExcluded = false;
+
+    if (vStatus.linkedItemIds && vStatus.linkedItemIds.length > 0) {
+      let activeSum = 0;
+      let totalLinkedSum = 0;
+      let excludedCount = 0;
+      for (const id of vStatus.linkedItemIds) {
+        const it = itemById.get(id);
+        const amt = it?.amount ?? 0;
+        totalLinkedSum += amt;
+        const isOut = Boolean(excludedMap[id]) || itemIdsExcludedByToggleOption.has(id);
+        if (isOut) {
+          excludedCount += 1;
+        } else {
+          activeSum += amt;
+        }
+      }
+      allLinkedExcluded = excludedCount === vStatus.linkedItemIds.length;
+      // If vendor's includedAmount is larger than linkedItemIds (e.g., Zinoa shared bath items),
+      // scale remaining deduction proportionally when some linked items are excluded.
+      if (vStatus.includedAmount !== undefined && vStatus.includedAmount > totalLinkedSum) {
+        activeLinkedBaseAmount = allLinkedExcluded
+          ? 0
+          : vStatus.includedAmount - (totalLinkedSum - activeSum);
+      } else {
+        activeLinkedBaseAmount = activeSum;
+      }
+    }
+
+    // Determine whether this vendor currently satisfies this scope item
     let isSatisfied = false;
     let satisfiedBy: EqualScopeLineResult['satisfiedBy'] = 'none';
 
@@ -256,7 +372,7 @@ export function calculateVendor(
       const linkedOpt = vendor.options.find((o) => o.id === vStatus.linkedOptionId);
       if (linkedOpt) {
         const val = vendorOptionState[linkedOpt.id];
-        const active = isOptionSatisfyingScope(linkedOpt, val);
+        const active = isOptionSatisfyingScope(linkedOpt, val) && !allLinkedExcluded;
         if (active) {
           isSatisfied = true;
           satisfiedBy =
@@ -267,15 +383,28 @@ export function calculateVendor(
         }
       }
     } else if (vStatus.status === 'included') {
-      isSatisfied = true;
-      satisfiedBy = 'base';
+      if (allLinkedExcluded) {
+        isSatisfied = false;
+        satisfiedBy = 'none';
+      } else {
+        isSatisfied = true;
+        satisfiedBy = 'base';
+      }
     } else if (vStatus.status === 'partial') {
-      isSatisfied = false;
-      satisfiedBy = 'partial';
+      if (allLinkedExcluded) {
+        isSatisfied = false;
+        satisfiedBy = 'none';
+      } else {
+        isSatisfied = false;
+        satisfiedBy = 'partial';
+      }
     } else {
       isSatisfied = false;
       satisfiedBy = 'none';
     }
+
+    const deductibleAmount =
+      activeLinkedBaseAmount !== null ? activeLinkedBaseAmount : (vStatus.includedAmount ?? 0);
 
     let autoAdjustment = 0;
     let reasonLabel = '';
@@ -289,22 +418,25 @@ export function calculateVendor(
         reasonLabel = '일부 포함 → 잔여 예상가 보정';
       } else {
         autoAdjustment = estimate;
-        reasonLabel = '미포함 → 예상가 합산';
+        reasonLabel = allLinkedExcluded ? '항목 꺼짐 → 예상가 보정' : '미포함 → 예상가 합산';
       }
     } else {
-      // Target scope is OFF. If vendor currently includes it natively (and user hasn't turned it off in options), deduct includedAmount if known
-      if (isSatisfied && satisfiedBy === 'base' && vStatus.includedAmount) {
-        autoAdjustment = -vStatus.includedAmount;
+      // Target scope is OFF: deduct the vendor's remaining active allocated price
+      if (isSatisfied && satisfiedBy === 'base' && deductibleAmount > 0) {
+        autoAdjustment = -deductibleAmount;
         reasonLabel = '목표 제외 → 포함분 차감';
-      } else if (satisfiedBy === 'partial' && vStatus.includedAmount) {
-        autoAdjustment = -vStatus.includedAmount;
+      } else if (satisfiedBy === 'partial' && deductibleAmount > 0) {
+        autoAdjustment = -deductibleAmount;
         reasonLabel = '목표 제외 → 일부 포함분 차감';
+      } else if (isSatisfied && satisfiedBy === 'base' && deductibleAmount === 0) {
+        autoAdjustment = 0;
+        reasonLabel = '타 공정 통합 (분리 금액 없음)';
       } else if (isSatisfied && satisfiedBy === 'option') {
         autoAdjustment = 0;
         reasonLabel = '옵션 탭에서 직접 선택됨';
       } else {
         autoAdjustment = 0;
-        reasonLabel = '비교 제외';
+        reasonLabel = allLinkedExcluded ? '이미 제외됨' : '비교 제외';
       }
     }
 
@@ -340,6 +472,8 @@ export function calculateVendor(
     finalCategoryTotals,
     optionDetails,
     optionDeltaTotal,
+    excludedItems,
+    excludedItemsDeltaTotal,
     overheadEligibleDelta,
     overheadDelta,
     customAdjustmentTotal,
@@ -350,6 +484,7 @@ export function calculateVendor(
     finalVat,
     finalIncVat,
     modifiedOptionCount,
+    excludedItemCount: excludedItems.length,
   };
 }
 

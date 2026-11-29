@@ -8,7 +8,7 @@ import { EqualScopePanel } from './components/EqualScopePanel';
 import { DetailLedger } from './components/DetailLedger';
 import { EQUAL_SCOPE_ITEMS } from './data/equalScope';
 import { VENDOR_MAP } from './data/vendors';
-import type { AppUserState, VendorId } from './types/quotation';
+import type { AppUserState, CategoryId, VendorId } from './types/quotation';
 import {
   calculateAllVendors,
   createDefaultUserState,
@@ -69,16 +69,118 @@ export function App() {
     optionId: string,
     value: boolean | string | number
   ) => {
-    setState((prev) => ({
-      ...prev,
-      optionValues: {
-        ...prev.optionValues,
-        [vendorId]: {
-          ...prev.optionValues[vendorId],
-          [optionId]: value,
+    const vendor = VENDOR_MAP[vendorId];
+    const opt = vendor.options.find((o) => o.id === optionId);
+
+    setState((prev) => {
+      const nextExcluded = { ...(prev.excludedLineItems[vendorId] ?? {}) };
+      // Keep linked base items synced when toggling a default-included ToggleOption
+      if (opt && opt.kind === 'toggle' && opt.includedByDefault && opt.linkedItemIds) {
+        for (const itemId of opt.linkedItemIds) {
+          nextExcluded[itemId] = !Boolean(value);
+        }
+      }
+      return {
+        ...prev,
+        optionValues: {
+          ...prev.optionValues,
+          [vendorId]: {
+            ...prev.optionValues[vendorId],
+            [optionId]: value,
+          },
         },
-      },
-    }));
+        excludedLineItems: {
+          ...prev.excludedLineItems,
+          [vendorId]: nextExcluded,
+        },
+      };
+    });
+  };
+
+  const handleToggleLineItem = (
+    vendorId: VendorId,
+    itemId: string,
+    enabled: boolean
+  ) => {
+    const vendor = VENDOR_MAP[vendorId];
+    const linkedToggle = vendor.options.find(
+      (o) => o.kind === 'toggle' && o.includedByDefault && o.linkedItemIds?.includes(itemId)
+    );
+
+    setState((prev) => {
+      const nextExcluded = {
+        ...(prev.excludedLineItems[vendorId] ?? {}),
+        [itemId]: !enabled,
+      };
+      const nextOptions = { ...(prev.optionValues[vendorId] ?? {}) };
+
+      if (linkedToggle && linkedToggle.kind === 'toggle' && linkedToggle.linkedItemIds) {
+        // Sync linked toggle option & all of its sibling linked items
+        nextOptions[linkedToggle.id] = enabled;
+        for (const sibId of linkedToggle.linkedItemIds) {
+          nextExcluded[sibId] = !enabled;
+        }
+      }
+
+      return {
+        ...prev,
+        optionValues: {
+          ...prev.optionValues,
+          [vendorId]: nextOptions,
+        },
+        excludedLineItems: {
+          ...prev.excludedLineItems,
+          [vendorId]: nextExcluded,
+        },
+      };
+    });
+  };
+
+  const handleToggleCategoryItems = (
+    vendorId: VendorId,
+    categoryId: CategoryId,
+    enabled: boolean
+  ) => {
+    const vendor = VENDOR_MAP[vendorId];
+    const catItemIds = vendor.items
+      .filter((it) => it.category === categoryId && it.amount !== null && it.amount > 0)
+      .map((it) => it.id);
+    const catItemSet = new Set(catItemIds);
+
+    setState((prev) => {
+      const nextExcluded = { ...(prev.excludedLineItems[vendorId] ?? {}) };
+      const nextOptions = { ...(prev.optionValues[vendorId] ?? {}) };
+
+      for (const id of catItemIds) {
+        nextExcluded[id] = !enabled;
+      }
+
+      // Keep any default-included ToggleOption whose linked items belong to this category in sync
+      for (const opt of vendor.options) {
+        if (
+          opt.kind === 'toggle' &&
+          opt.includedByDefault &&
+          opt.linkedItemIds?.some((id) => catItemSet.has(id))
+        ) {
+          nextOptions[opt.id] = enabled;
+          for (const id of opt.linkedItemIds) {
+            nextExcluded[id] = !enabled;
+          }
+        }
+      }
+
+      return {
+        ...prev,
+        optionValues: {
+          ...prev.optionValues,
+          [vendorId]: nextOptions,
+        },
+        excludedLineItems: {
+          ...prev.excludedLineItems,
+          [vendorId]: nextExcluded,
+        },
+      };
+    });
   };
 
   const handleResetVendorOptions = (vendorId: VendorId) => {
@@ -93,8 +195,12 @@ export function App() {
         ...prev.optionValues,
         [vendorId]: defaults,
       },
+      excludedLineItems: {
+        ...prev.excludedLineItems,
+        [vendorId]: {},
+      },
     }));
-    showToast('ok', `${vendor.name} 옵션을 기본값으로 초기화했습니다.`);
+    showToast('ok', `${vendor.name} 옵션 및 기본 항목 설정을 모두 초기화했습니다.`);
   };
 
   const handleToggleLinkOverhead = () => {
@@ -146,6 +252,19 @@ export function App() {
     }));
   };
 
+  const handleToggleScopeCategory = (categoryId: CategoryId, enabled: boolean) => {
+    const scopeIds = EQUAL_SCOPE_ITEMS.filter((it) => it.category === categoryId).map(
+      (it) => it.id
+    );
+    setState((prev) => {
+      const next = { ...prev.equalScopeEnabled };
+      for (const id of scopeIds) {
+        next[id] = enabled;
+      }
+      return { ...prev, equalScopeEnabled: next };
+    });
+  };
+
   const handleChangeScopeEstimate = (scopeId: string, amountWon: number) => {
     setState((prev) => ({
       ...prev,
@@ -173,24 +292,19 @@ export function App() {
     }));
   };
 
-  const handleApplyEqualScopePreset = (preset: 'kid_only' | 'both_ext' | 'minimal') => {
+  const handleApplyEqualScopePreset = (
+    preset: 'kid_only' | 'both_ext' | 'minimal' | 'all_on'
+  ) => {
     const nextEnabled: Record<string, boolean> = {};
     for (const item of EQUAL_SCOPE_ITEMS) {
       if (preset === 'kid_only') {
-        nextEnabled[item.id] = ![
-          'living_ext',
-          'ceiling_fan',
-          'intercom',
-        ].includes(item.id);
+        nextEnabled[item.id] = item.defaultTargetOn;
       } else if (preset === 'both_ext') {
-        nextEnabled[item.id] = true;
+        nextEnabled[item.id] = !['ac_pipe', 'drain_pipe'].includes(item.id);
+      } else if (preset === 'minimal') {
+        nextEnabled[item.id] = item.defaultTargetOn && item.id !== 'windows';
       } else {
-        nextEnabled[item.id] = [
-          'windows',
-          'middle_door',
-          'cleaning',
-          'ext_permit',
-        ].includes(item.id);
+        nextEnabled[item.id] = true;
       }
     }
     setState((prev) => ({
@@ -199,9 +313,10 @@ export function App() {
       equalScopeEnabled: nextEnabled,
     }));
     const labelMap = {
-      kid_only: '① 아이방만 확장 + 필수항목 맞춤',
+      kid_only: '① 아이방만 확장 + 기본 전항목',
       both_ext: '② 거실+아이방 모두 확장 + 풀옵션',
-      minimal: '③ 핵심 누락만 (창호·중문·청소·허가)',
+      minimal: '③ 창호 제외 비교 (나머지 기본)',
+      all_on: '④ 42개 전 항목 모두 켜기',
     };
     showToast('ok', `시나리오 적용 완료: ${labelMap[preset]}`);
   };
@@ -218,7 +333,7 @@ export function App() {
       equalScopeEstimates: estimates,
       equalScopeVendorOverrides: overrides,
     }));
-    showToast('ok', '동일 조건 예상가를 기본값으로 복원했습니다.');
+    showToast('ok', '동일 조건 예상가와 직접보정 값을 기본값으로 복원했습니다.');
   };
 
   const handleChangeMemo = (vendorId: VendorId, memo: string) => {
@@ -265,7 +380,8 @@ export function App() {
   };
 
   const handleResetAll = () => {
-    if (!window.confirm('선택한 옵션, 동일 조건 보정, 메모를 모두 초기화할까요?')) return;
+    if (!window.confirm('선택한 옵션, 기본 항목 설정, 동일 조건 보정, 메모를 모두 초기화할까요?'))
+      return;
     setState(createDefaultUserState());
     showToast('ok', '모든 설정을 초기 상태로 되돌렸습니다.');
   };
@@ -350,6 +466,8 @@ export function App() {
               state={state}
               results={results}
               onChangeOption={handleChangeOption}
+              onToggleLineItem={handleToggleLineItem}
+              onToggleCategoryItems={handleToggleCategoryItems}
               onResetVendorOptions={handleResetVendorOptions}
               onToggleLinkOverhead={handleToggleLinkOverhead}
               onAddCustomAdjustment={handleAddCustomAdjustment}
@@ -364,6 +482,7 @@ export function App() {
               results={results}
               onToggleApplyEqualScope={handleToggleEqualScope}
               onToggleScopeTarget={handleToggleScopeTarget}
+              onToggleScopeCategory={handleToggleScopeCategory}
               onChangeScopeEstimate={handleChangeScopeEstimate}
               onChangeVendorOverride={handleChangeVendorOverride}
               onApplyPreset={handleApplyEqualScopePreset}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   SlidersHorizontal,
   RotateCcw,
@@ -9,19 +9,40 @@ import {
   Check,
   Receipt,
   Sparkles,
+  Power,
+  ChevronDown,
+  ChevronRight,
+  Search,
+  Layers,
 } from 'lucide-react';
-import { CATEGORY_MAP } from '../data/categories';
+import { CATEGORIES, CATEGORY_MAP } from '../data/categories';
 import { VENDORS, VENDOR_MAP } from '../data/vendors';
-import type { AppUserState, VendorId, VendorOption } from '../types/quotation';
+import type {
+  AppUserState,
+  CategoryId,
+  LineItem,
+  VendorId,
+  VendorOption,
+} from '../types/quotation';
 import type { VendorCalculationResult } from '../utils/calculator';
-import { formatManWon, formatSignedWon, formatWon } from '../utils/format';
+import { formatManWon, formatNum, formatSignedWon, formatWon } from '../utils/format';
 
 interface OptionSimulatorProps {
   selectedVendorId: VendorId;
   onSelectVendor: (id: VendorId) => void;
   state: AppUserState;
   results: Record<VendorId, VendorCalculationResult>;
-  onChangeOption: (vendorId: VendorId, optionId: string, value: boolean | string | number) => void;
+  onChangeOption: (
+    vendorId: VendorId,
+    optionId: string,
+    value: boolean | string | number
+  ) => void;
+  onToggleLineItem: (vendorId: VendorId, itemId: string, enabled: boolean) => void;
+  onToggleCategoryItems: (
+    vendorId: VendorId,
+    categoryId: CategoryId,
+    enabled: boolean
+  ) => void;
   onResetVendorOptions: (vendorId: VendorId) => void;
   onToggleLinkOverhead: () => void;
   onAddCustomAdjustment: (vendorId: VendorId, name: string, amount: number) => void;
@@ -44,6 +65,8 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
   state,
   results,
   onChangeOption,
+  onToggleLineItem,
+  onToggleCategoryItems,
   onResetVendorOptions,
   onToggleLinkOverhead,
   onAddCustomAdjustment,
@@ -52,10 +75,80 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
 }) => {
   const [customName, setCustomName] = useState('');
   const [customAmountMan, setCustomAmountMan] = useState('');
+  const [sectionView, setSectionView] = useState<'all' | 'options' | 'base'>('all');
+  const [itemSearch, setItemSearch] = useState('');
+  const [onlyExcludedItems, setOnlyExcludedItems] = useState(false);
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
 
   const vendor = VENDOR_MAP[selectedVendorId];
   const res = results[selectedVendorId];
   const customs = state.customAdjustments[selectedVendorId] ?? [];
+  const excludedMap = state.excludedLineItems[selectedVendorId] ?? {};
+  const vendorOptValues = state.optionValues[selectedVendorId] ?? {};
+
+  // Map LineItem.id -> linked ToggleOption (if any) so both switches visually mirror each other
+  const linkedToggleByItemId = useMemo(() => {
+    const map = new Map<string, VendorOption>();
+    for (const opt of vendor.options) {
+      if (opt.kind === 'toggle' && opt.includedByDefault && opt.linkedItemIds) {
+        for (const id of opt.linkedItemIds) {
+          map.set(id, opt);
+        }
+      }
+    }
+    return map;
+  }, [vendor]);
+
+  const isLineItemEnabled = (item: LineItem): boolean => {
+    const linkedOpt = linkedToggleByItemId.get(item.id);
+    if (linkedOpt && linkedOpt.kind === 'toggle') {
+      const val = vendorOptValues[linkedOpt.id];
+      const optOn = val !== undefined ? Boolean(val) : linkedOpt.includedByDefault;
+      if (!optOn) return false;
+    }
+    return !Boolean(excludedMap[item.id]);
+  };
+
+  // Group priced base line items by 12 common categories
+  const baseGroups = useMemo(() => {
+    const q = itemSearch.trim().toLowerCase();
+    return CATEGORIES.map((cat) => {
+      const allPriced = vendor.items.filter(
+        (it) => it.category === cat.id && it.amount !== null && it.amount > 0
+      );
+      const visible = allPriced.filter((it) => {
+        if (onlyExcludedItems && isLineItemEnabled(it)) return false;
+        if (!q) return true;
+        return (cat.name + ' ' + it.name + ' ' + it.spec + ' ' + it.originalCategory)
+          .toLowerCase()
+          .includes(q);
+      });
+      const baseSum = allPriced.reduce((a, b) => a + (b.amount ?? 0), 0);
+      const activeSum = allPriced.reduce(
+        (a, b) => a + (isLineItemEnabled(b) ? (b.amount ?? 0) : 0),
+        0
+      );
+      const enabledCount = allPriced.filter((it) => isLineItemEnabled(it)).length;
+      return {
+        cat,
+        allPriced,
+        visible,
+        baseSum,
+        activeSum,
+        enabledCount,
+        allOn: allPriced.length > 0 && enabledCount === allPriced.length,
+        allOff: allPriced.length > 0 && enabledCount === 0,
+      };
+    }).filter((g) => g.allPriced.length > 0 && (g.visible.length > 0 || (!q && !onlyExcludedItems)));
+  }, [vendor, itemSearch, onlyExcludedItems, excludedMap, vendorOptValues, linkedToggleByItemId]);
+
+  const handleToggleExpandAll = (expand: boolean) => {
+    const next: Record<string, boolean> = {};
+    for (const c of CATEGORIES) {
+      next[c.id] = expand;
+    }
+    setExpandedCategories(next);
+  };
 
   const handleAddCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +168,9 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
       <div
         key={opt.id}
         className={`rounded-xl border p-4 transition-all ${
-          detail.isChangedFromDefault
+          detail.overriddenByLineExclusion
+            ? 'border-slate-200 bg-slate-50 opacity-75'
+            : detail.isChangedFromDefault
             ? 'border-blue-300 bg-blue-50/30 shadow-sm'
             : 'border-slate-200 bg-white hover:border-slate-300'
         }`}
@@ -90,12 +185,15 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
               >
                 {opt.tag}
               </span>
-              <span className="text-[11px] font-medium text-slate-400">
-                {cat.shortName}
-              </span>
+              <span className="text-[11px] font-medium text-slate-400">{cat.shortName}</span>
               {opt.affectsOverhead && vendor.overheadRule && state.linkOverhead && (
                 <span className="text-[10px] font-medium text-violet-600 bg-violet-50 px-1.5 py-0.5 rounded">
                   간접비 +{Math.round(vendor.overheadRule.rate * 100)}% 연동
+                </span>
+              )}
+              {detail.overriddenByLineExclusion && (
+                <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                  하단 기본 항목에서 제외(OFF)됨
                 </span>
               )}
             </div>
@@ -169,8 +267,9 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
                   <button
                     key={ch.id}
                     type="button"
+                    disabled={detail.overriddenByLineExclusion}
                     onClick={() => onChangeOption(selectedVendorId, opt.id, ch.id)}
-                    className={`text-left p-2.5 rounded-lg border transition-all cursor-pointer ${
+                    className={`text-left p-2.5 rounded-lg border transition-all cursor-pointer disabled:cursor-not-allowed ${
                       isSelected
                         ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600/30'
                         : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50 hover:border-slate-300'
@@ -184,9 +283,7 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
                       >
                         {ch.label}
                       </span>
-                      {isSelected && (
-                        <Check className="w-4 h-4 text-blue-600 shrink-0" />
-                      )}
+                      {isSelected && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
                     </div>
                     {ch.detail && (
                       <div className="text-[11px] text-slate-500 mt-1">{ch.detail}</div>
@@ -278,6 +375,8 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
     );
   };
 
+  const totalChangedCount = res.modifiedOptionCount + res.excludedItemCount;
+
   return (
     <div className="space-y-4">
       {/* Top Vendor Sub-tabs + Overhead Link Toggle */}
@@ -285,6 +384,7 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           {VENDORS.map((v) => {
             const vRes = results[v.id];
+            const changes = vRes.modifiedOptionCount + vRes.excludedItemCount;
             const isSelected = v.id === selectedVendorId;
             return (
               <button
@@ -306,14 +406,12 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
                   className={`text-[11px] px-1.5 py-0.5 rounded-full tabular-nums ${
                     isSelected
                       ? 'bg-white/20 text-white'
-                      : vRes.modifiedOptionCount > 0
+                      : changes > 0
                       ? 'bg-blue-100 text-blue-700'
                       : 'bg-slate-200 text-slate-600'
                   }`}
                 >
-                  {vRes.modifiedOptionCount > 0
-                    ? `${vRes.modifiedOptionCount}건 변경`
-                    : `${v.options.length}개`}
+                  {changes > 0 ? `${changes}건 변경` : `${v.options.length}옵션`}
                 </span>
               </button>
             );
@@ -329,7 +427,7 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
                 ? 'bg-violet-50 text-violet-800 border-violet-300'
                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
             }`}
-            title="지노아(일반경비·보험·현장관리·이윤 19%) 및 우아(공과잡비 4%)에서 옵션 변경 시 간접비도 자동 비례 계산합니다"
+            title="지노아(일반경비·보험·현장관리·이윤 19%) 및 우아(공과잡비 4%)에서 옵션/항목 변경 시 간접비도 자동 비례 계산합니다"
           >
             <Percent className="w-3.5 h-3.5" />
             간접비 자동 연동 (지노아 19%·우아 4%): {state.linkOverhead ? 'ON' : 'OFF'}
@@ -341,22 +439,337 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            {vendor.shortName} 옵션 초기화
+            {vendor.shortName} 전체 초기화
           </button>
         </div>
       </div>
 
-      {/* Main 2-column layout: Options list (left) + Live Receipt (right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-        <div className="lg:col-span-2 space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="font-bold text-slate-900 flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-blue-600" />
-              {vendor.name} 제시 옵션 & 항목 조정 ({vendor.options.length}건)
-            </h3>
-          </div>
+      {/* Section View Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-2.5 rounded-xl border border-slate-200">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSectionView('all')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              sectionView === 'all'
+                ? 'bg-blue-600 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            전체 보기 (옵션 + 기본 견적 전체 On/Off)
+          </button>
+          <button
+            type="button"
+            onClick={() => setSectionView('options')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              sectionView === 'options'
+                ? 'bg-blue-600 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            제시된 옵션만 ({vendor.options.length}건)
+          </button>
+          <button
+            type="button"
+            onClick={() => setSectionView('base')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              sectionView === 'base'
+                ? 'bg-blue-600 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            기본 견적 전체 항목 통째로 On/Off
+            {res.excludedItemCount > 0 && (
+              <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px]">
+                {res.excludedItemCount}건 OFF
+              </span>
+            )}
+          </button>
+        </div>
+        <span className="text-[11px] text-slate-500">
+          공정 스위치로 대공정 전체를 한 번에 끄거나, 개별 세부 항목을 선택해 뺄 수 있습니다.
+        </span>
+      </div>
 
-          {vendor.options.map((opt) => renderOptionControl(opt))}
+      {/* Main 2-column layout: Options & Full Line Items (left) + Live Receipt (right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div className="lg:col-span-2 space-y-6">
+          {/* SECTION 1: Explicit Vendor Options */}
+          {(sectionView === 'all' || sectionView === 'options') && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                  <SlidersHorizontal className="w-4 h-4 text-blue-600" />
+                  1. {vendor.name} 제시 옵션 & 자재 등급 선택 ({vendor.options.length}건)
+                </h3>
+              </div>
+              {vendor.options.map((opt) => renderOptionControl(opt))}
+            </div>
+          )}
+
+          {/* SECTION 2: ALL Base Line Items (Whole Category & Individual Item On/Off) */}
+          {(sectionView === 'all' || sectionView === 'base') && (
+            <div className="space-y-3">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div>
+                    <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                      <Power className="w-4 h-4 text-emerald-600" />
+                      2. {vendor.name} 기본 견적 전체 항목 통째로 On / Off
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      대공정 스위치를 끄면 해당 공정 전체가 통째로 제외되며, 펼쳐서 세부 항목별로 켤 수도 있습니다.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleExpandAll(true)}
+                      className="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md cursor-pointer"
+                    >
+                      모두 펼치기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleExpandAll(false)}
+                      className="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md cursor-pointer"
+                    >
+                      모두 접기
+                    </button>
+                  </div>
+                </div>
+
+                {/* Search & Excluded Filter */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={itemSearch}
+                      onChange={(e) => setItemSearch(e.target.value)}
+                      placeholder="기본 견적 항목 검색 (예: 창호, 욕실, 가벽, 타일, 도배...)"
+                      className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={onlyExcludedItems}
+                      onChange={(e) => setOnlyExcludedItems(e.target.checked)}
+                      className="rounded border-slate-300 text-rose-600"
+                    />
+                    꺼진(OFF) 항목만 보기
+                  </label>
+                </div>
+
+                {/* Category Cards */}
+                <div className="space-y-2">
+                  {baseGroups.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">
+                      조건에 맞는 기본 견적 항목이 없습니다.
+                    </div>
+                  ) : (
+                    baseGroups.map((grp) => {
+                      const isOpen =
+                        Boolean(expandedCategories[grp.cat.id]) ||
+                        itemSearch.trim().length > 0 ||
+                        onlyExcludedItems;
+                      const diff = grp.activeSum - grp.baseSum;
+
+                      return (
+                        <div
+                          key={grp.cat.id}
+                          className={`rounded-xl border overflow-hidden transition-colors ${
+                            grp.allOff
+                              ? 'border-rose-200 bg-rose-50/30'
+                              : diff < 0
+                              ? 'border-amber-200 bg-amber-50/20'
+                              : 'border-slate-200 bg-white'
+                          }`}
+                        >
+                          {/* Category Header Row */}
+                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-50/80">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedCategories((prev) => ({
+                                  ...prev,
+                                  [grp.cat.id]: !isOpen,
+                                }))
+                              }
+                              className="flex items-center gap-2 text-left flex-1 min-w-0 cursor-pointer"
+                            >
+                              {isOpen ? (
+                                <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                              ) : (
+                                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                              )}
+                              <Layers className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:block" />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className={`text-xs sm:text-sm font-bold ${
+                                      grp.allOff
+                                        ? 'line-through text-slate-400'
+                                        : 'text-slate-900'
+                                    }`}
+                                  >
+                                    {grp.cat.order}. {grp.cat.name}
+                                  </span>
+                                  <span
+                                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                                      grp.allOff
+                                        ? 'bg-rose-100 text-rose-700'
+                                        : grp.allOn
+                                        ? 'bg-emerald-100 text-emerald-700'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                  >
+                                    {grp.enabledCount}/{grp.allPriced.length} 켜짐
+                                  </span>
+                                </div>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-3 shrink-0">
+                              <div className="text-right tabular-nums">
+                                <div
+                                  className={`text-xs sm:text-sm font-extrabold ${
+                                    grp.allOff ? 'text-slate-400' : 'text-slate-900'
+                                  }`}
+                                >
+                                  {formatWon(grp.activeSum)}
+                                </div>
+                                {diff < 0 && (
+                                  <div className="text-[10px] font-bold text-emerald-600">
+                                    {formatSignedWon(diff)}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Whole Category Master Toggle */}
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={!grp.allOff}
+                                onClick={() =>
+                                  onToggleCategoryItems(
+                                    selectedVendorId,
+                                    grp.cat.id,
+                                    grp.allOff
+                                  )
+                                }
+                                title={
+                                  grp.allOff
+                                    ? `${grp.cat.name} 공정 전체 켜기`
+                                    : `${grp.cat.name} 공정 전체 통째로 끄기`
+                                }
+                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                  grp.allOn
+                                    ? 'bg-emerald-600'
+                                    : grp.allOff
+                                    ? 'bg-slate-300'
+                                    : 'bg-amber-500'
+                                }`}
+                              >
+                                <span
+                                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                    grp.allOff ? 'translate-x-1' : 'translate-x-6'
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Individual Line Items */}
+                          {isOpen && (
+                            <div className="divide-y divide-slate-100 border-t border-slate-100">
+                              {grp.visible.map((it) => {
+                                const enabled = isLineItemEnabled(it);
+                                const linkedOpt = linkedToggleByItemId.get(it.id);
+                                return (
+                                  <div
+                                    key={it.id}
+                                    className={`px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs transition-colors ${
+                                      enabled ? 'bg-white' : 'bg-rose-50/40'
+                                    }`}
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span
+                                          className={`font-semibold ${
+                                            enabled
+                                              ? 'text-slate-800'
+                                              : 'line-through text-slate-400'
+                                          }`}
+                                        >
+                                          {it.name}
+                                        </span>
+                                        {linkedOpt && (
+                                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">
+                                            상단 옵션 연동
+                                          </span>
+                                        )}
+                                        {it.isOverhead && (
+                                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-violet-50 text-violet-700">
+                                            간접비 항목
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                                        {it.spec}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-3 shrink-0">
+                                      <div className="text-right tabular-nums">
+                                        <span
+                                          className={`font-bold ${
+                                            enabled
+                                              ? 'text-slate-800'
+                                              : 'text-emerald-600'
+                                          }`}
+                                        >
+                                          {enabled
+                                            ? `${formatNum(it.amount)}원`
+                                            : formatSignedWon(-(it.amount ?? 0))}
+                                        </span>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={enabled}
+                                        onClick={() =>
+                                          onToggleLineItem(
+                                            selectedVendorId,
+                                            it.id,
+                                            !enabled
+                                          )
+                                        }
+                                        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                          enabled ? 'bg-blue-600' : 'bg-slate-300'
+                                        }`}
+                                      >
+                                        <span
+                                          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                                            enabled ? 'translate-x-4.5' : 'translate-x-0.5'
+                                          }`}
+                                        />
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Custom User Adjustments (Negotiation Discount / Extra Work) */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
@@ -454,7 +867,7 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
               <span className="font-bold text-sm">{vendor.name} 실시간 계산서</span>
             </div>
             <span className="text-[11px] bg-white/20 px-2 py-0.5 rounded-full font-semibold">
-              {res.modifiedOptionCount}건 변경
+              {totalChangedCount}건 변경
             </span>
           </div>
 
@@ -466,13 +879,13 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
               </span>
             </div>
 
-            {/* Changed options list */}
+            {/* Changed explicit options list */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                선택/변경된 옵션 내역
+                제시 옵션 변동
               </div>
               {res.optionDetails.filter((d) => d.isChangedFromDefault).length === 0 ? (
-                <p className="text-slate-400 py-1">원견적 기본 구성 그대로입니다.</p>
+                <p className="text-slate-400 py-0.5">제시 옵션 변동 없음</p>
               ) : (
                 res.optionDetails
                   .filter((d) => d.isChangedFromDefault)
@@ -495,6 +908,32 @@ export const OptionSimulator: React.FC<OptionSimulatorProps> = ({
                   ))
               )}
             </div>
+
+            {/* Excluded base items summary */}
+            {res.excludedItems.length > 0 && (
+              <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    제외(OFF)된 기본 항목 ({res.excludedItems.length}건)
+                  </span>
+                  <span className="font-bold text-emerald-600 tabular-nums">
+                    {formatSignedWon(res.excludedItemsDeltaTotal)}
+                  </span>
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                  {res.excludedItems.map((it) => (
+                    <div key={it.id} className="flex justify-between gap-2 text-[11px]">
+                      <span className="text-slate-600 truncate">
+                        · [{CATEGORY_MAP[it.category].shortName}] {it.name}
+                      </span>
+                      <span className="text-emerald-600 font-semibold tabular-nums shrink-0">
+                        {formatSignedWon(-(it.amount ?? 0))}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Overhead auto-scaling breakdown */}
             {vendor.overheadRule && (

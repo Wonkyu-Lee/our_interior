@@ -108,6 +108,7 @@ export const woosungQuotation: VendorQuotation = {
       affectsOverhead: false,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'living_ext',
+      linkedItemIds: ['ws-2'],
     },
     {
       id: 'ws-opt-master-closet',
@@ -120,6 +121,7 @@ export const woosungQuotation: VendorQuotation = {
       affectsOverhead: false,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'master_storage',
+      linkedItemIds: ['ws-46'],
     },
     {
       id: 'ws-opt-sub-shoe',
@@ -131,6 +133,7 @@ export const woosungQuotation: VendorQuotation = {
       includedByDefault: true,
       affectsOverhead: false,
       tag: '포함 항목 조정',
+      linkedItemIds: ['ws-48'],
     },
     {
       id: 'ws-opt-ceiling-fan',
@@ -143,6 +146,7 @@ export const woosungQuotation: VendorQuotation = {
       affectsOverhead: false,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'ceiling_fan',
+      linkedItemIds: ['ws-30', 'ws-31'],
     },
     {
       id: 'ws-opt-ac-pipe',
@@ -154,6 +158,7 @@ export const woosungQuotation: VendorQuotation = {
       includedByDefault: true,
       affectsOverhead: false,
       tag: '포함 항목 조정',
+      linkedItemIds: ['ws-23'],
     },
     {
       id: 'ws-opt-middle-door',
@@ -166,6 +171,7 @@ export const woosungQuotation: VendorQuotation = {
       affectsOverhead: false,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'middle_door',
+      linkedItemIds: ['ws-13'],
     },
     {
       id: 'ws-opt-videophone',
@@ -178,6 +184,7 @@ export const woosungQuotation: VendorQuotation = {
       affectsOverhead: false,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'intercom',
+      linkedItemIds: ['ws-34'],
     },
   ],
   warnings: [

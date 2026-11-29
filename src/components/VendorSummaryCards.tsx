@@ -144,6 +144,20 @@ export const VendorSummaryCards: React.FC<VendorSummaryCardsProps> = ({
                   </span>
                 </div>
 
+                {res.excludedItemCount > 0 && (
+                  <div className="flex justify-between text-slate-500">
+                    <span>
+                      기본 항목 제외
+                      <span className="ml-1 text-[10px] font-semibold text-emerald-600">
+                        ({res.excludedItemCount}건)
+                      </span>
+                    </span>
+                    <span className="tabular-nums font-semibold text-emerald-600">
+                      {formatSignedWon(res.excludedItemsDeltaTotal)}
+                    </span>
+                  </div>
+                )}
+
                 {vendor.overheadRule && res.overheadDelta !== 0 && (
                   <div className="flex justify-between text-slate-500">
                     <span>

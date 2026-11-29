@@ -29,6 +29,7 @@ export function mergeWithDefaults(
 ): AppUserState {
   const vendorIds: VendorId[] = ['wooa', 'woosung', 'zinoa', 'myhouse'];
   const optionValues = { ...defaults.optionValues };
+  const excludedLineItems = { ...defaults.excludedLineItems };
   const vendorMemos = { ...defaults.vendorMemos };
   const checkedItems = { ...defaults.checkedItems };
   const customAdjustments = { ...defaults.customAdjustments };
@@ -37,6 +38,10 @@ export function mergeWithDefaults(
     optionValues[vid] = {
       ...defaults.optionValues[vid],
       ...(incoming.optionValues?.[vid] ?? {}),
+    };
+    excludedLineItems[vid] = {
+      ...defaults.excludedLineItems[vid],
+      ...(incoming.excludedLineItems?.[vid] ?? {}),
     };
     vendorMemos[vid] =
       typeof incoming.vendorMemos?.[vid] === 'string'
@@ -54,6 +59,7 @@ export function mergeWithDefaults(
   return {
     version: defaults.version,
     optionValues,
+    excludedLineItems,
     linkOverhead:
       typeof incoming.linkOverhead === 'boolean'
         ? incoming.linkOverhead

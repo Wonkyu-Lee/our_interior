@@ -240,6 +240,7 @@ export const zinoaQuotation: VendorQuotation = {
       defaultChoiceId: 'sixpack',
       affectsOverhead: true,
       tag: '자재 등급 선택',
+      linkedItemIds: ['zn-77'],
       choices: [
         { id: 'sixpack', label: '디앤메종 식스팩 3.5 (기본)', detail: '평당 98,590원 · 3,056,290원', amount: 3056290 },
         { id: 'widebig', label: '디앤메종 와이드빅 (+45.2만원)', detail: '평당 113,181원 · 3,508,611원', amount: 3508611 },
@@ -255,6 +256,7 @@ export const zinoaQuotation: VendorQuotation = {
       defaultChoiceId: 'best',
       affectsOverhead: true,
       tag: '자재 등급 선택',
+      linkedItemIds: ['zn-79'],
       choices: [
         { id: 'best', label: 'LX지인 베스트 (기본)', detail: '롤당 35,909원 · 754,089원', amount: 754089 },
         { id: 'facade', label: '신한 파사드 로시니 (+20.0만원)', detail: '롤당 45,454원 · 954,534원', amount: 954534 },
@@ -299,6 +301,7 @@ export const zinoaQuotation: VendorQuotation = {
       defaultChoiceId: 'gomas',
       affectsOverhead: true,
       tag: '제시 옵션',
+      linkedItemIds: ['zn-6'],
       choices: [
         { id: 'gomas', label: '옵션1: 고뫄스 2차 방수 (기본)', detail: '2 SET × 15만원 = 30만원', amount: 300000 },
         { id: 'aquadefense', label: '옵션2: 아쿠아디펜스 (+24만원)', detail: '2 SET × 27만원 = 54만원', amount: 540000 },
@@ -313,6 +316,7 @@ export const zinoaQuotation: VendorQuotation = {
       defaultChoiceId: 'krins',
       affectsOverhead: true,
       tag: '자재 등급 선택',
+      linkedItemIds: ['zn-56'],
       choices: [
         { id: 'krins', label: '크린스 반다리 HSL 609J (기본)', detail: '2 EA × 118,545원 = 237,090원', amount: 237090 },
         { id: 'amstd', label: '아메리칸스탠다드 웨이브R (+17.2만원)', detail: '2 EA × 204,545원 = 409,090원', amount: 409090 },
@@ -338,6 +342,7 @@ export const zinoaQuotation: VendorQuotation = {
       defaultChoiceId: 'erteno',
       affectsOverhead: true,
       tag: '제시 옵션',
+      linkedItemIds: ['zn-88'],
       choices: [
         { id: 'erteno', label: '에르떼노 EK-6009 무광니켈 (기본)', detail: '필터 교체 가능 · 155,000원', amount: 155000 },
         { id: 'enex', label: '에넥스 폭포수전 (-8.7만원)', detail: '68,000원', amount: 68000 },
@@ -387,6 +392,7 @@ export const zinoaQuotation: VendorQuotation = {
       affectsOverhead: true,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'living_ext',
+      linkedItemIds: ['zn-4'],
     },
     {
       id: 'zn-opt-master-system',
@@ -399,6 +405,7 @@ export const zinoaQuotation: VendorQuotation = {
       affectsOverhead: true,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'master_storage',
+      linkedItemIds: ['zn-94', 'zn-95'],
     },
     {
       id: 'zn-opt-payback-photo',

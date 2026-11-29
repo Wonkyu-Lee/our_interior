@@ -164,6 +164,7 @@ export const wooaQuotation: VendorQuotation = {
       defaultChoiceId: 'dongwha',
       affectsOverhead: true,
       tag: '자재 등급 선택',
+      linkedItemIds: ['wooa-58'],
       choices: [
         { id: 'dongwha', label: '동화 나투진 그란데 (기본)', detail: 'MDF 소재 · 27평 × 14.5만원', amount: 3915000 },
         { id: 'gujung', label: '구정 마블러스 리브 (+70만원)', detail: '합판 소재 업그레이드', amount: 4615000 },
@@ -222,6 +223,7 @@ export const wooaQuotation: VendorQuotation = {
       affectsOverhead: true,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'middle_door',
+      linkedItemIds: ['wooa-75'],
     },
     {
       id: 'wooa-opt-cleaning',
@@ -234,6 +236,7 @@ export const wooaQuotation: VendorQuotation = {
       affectsOverhead: false,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'cleaning',
+      linkedItemIds: ['wooa-87'],
     },
   ],
   warnings: [

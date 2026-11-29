@@ -132,6 +132,7 @@ export const myhouseQuotation: VendorQuotation = {
       includedByDefault: true,
       affectsOverhead: false,
       tag: '확인 필요',
+      linkedItemIds: ['mh-10'],
     },
     {
       id: 'mh-opt-middle-door',
@@ -144,6 +145,7 @@ export const myhouseQuotation: VendorQuotation = {
       affectsOverhead: false,
       tag: '포함 항목 조정',
       satisfiesScopeId: 'middle_door',
+      linkedItemIds: ['mh-30'],
     },
     {
       id: 'mh-opt-panel-box',
@@ -155,6 +157,7 @@ export const myhouseQuotation: VendorQuotation = {
       includedByDefault: true,
       affectsOverhead: false,
       tag: '포함 항목 조정',
+      linkedItemIds: ['mh-49'],
     },
   ],
   warnings: [

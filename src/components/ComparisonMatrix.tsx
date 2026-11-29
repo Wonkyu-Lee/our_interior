@@ -34,7 +34,11 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ results, sta
   const chartRows = VENDORS.map((vendor) => {
     const res = results[vendor.id];
     const base = res.baseOfficialExVat;
-    const optAndCustom = res.optionDeltaTotal + res.overheadDelta + res.customAdjustmentTotal;
+    const optAndCustom =
+      res.optionDeltaTotal +
+      res.excludedItemsDeltaTotal +
+      res.overheadDelta +
+      res.customAdjustmentTotal;
     const eq = res.equalScopeTotal;
     const finalEx = res.finalExVat;
     const finalDisplay = showVat ? res.finalIncVat : finalEx;

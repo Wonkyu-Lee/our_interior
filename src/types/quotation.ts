@@ -55,6 +55,8 @@ export interface ToggleOption {
   tag: '제시 옵션' | '포함 항목 조정' | '페이백 이벤트' | '확인 필요';
   /** Links to an equal-scope item if turning this on satisfies that scope */
   satisfiesScopeId?: string;
+  /** Base LineItem IDs controlled by this option (prevents double subtraction) */
+  linkedItemIds?: string[];
 }
 
 export interface ChoiceSubOption {
@@ -78,6 +80,8 @@ export interface ChoiceOption {
   satisfiesScopeId?: string;
   /** Choice IDs that do NOT satisfy the scope (e.g. 'none') */
   unsatisfiedChoiceIds?: string[];
+  /** Base LineItem IDs controlled by this option */
+  linkedItemIds?: string[];
 }
 
 export interface QuantityOption {
@@ -181,6 +185,8 @@ export interface EqualScopeItem {
       includedAmount?: number;
       /** If vendor has an option that directly covers this scope */
       linkedOptionId?: string;
+      /** Base LineItem IDs belonging to this scope (used to prevent double-deduction if excluded in OptionSimulator) */
+      linkedItemIds?: string[];
     }
   >;
 }
@@ -190,6 +196,8 @@ export interface AppUserState {
   version: number;
   /** Selected option values per vendor: vendorId -> optionId -> boolean | string | number */
   optionValues: Record<VendorId, Record<string, boolean | string | number>>;
+  /** Base line items toggled OFF per vendor: vendorId -> itemId -> true if excluded */
+  excludedLineItems: Record<VendorId, Record<string, boolean>>;
   /** Whether overhead percentages (19% / 4%) auto-scale with option deltas */
   linkOverhead: boolean;
   /** Whether equal-scope adjustments are added to vendor totals */
