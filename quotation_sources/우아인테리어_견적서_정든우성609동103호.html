@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>우아 인테리어 견적서 정리 (정든 우성 609동 103호)</title>
+<style>
+  :root {
+    --primary: #1e293b;
+    --accent: #2563eb;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #334155;
+    --muted: #64748b;
+    --sub-bg: #f1f5f9;
+    --highlight: #eff6ff;
+    --warn-bg: #fefce8;
+    --warn-text: #854d0e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 24px 16px;
+  }
+  .container {
+    max-width: 1120px;
+    margin: 0 auto;
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 28px 32px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+  header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+  header .sub { font-size: 0.9rem; color: #cbd5e1; margin-top: 4px; }
+  .badge {
+    background: rgba(255,255,255,0.12);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .info-item {
+    background: var(--card);
+    padding: 16px 24px;
+  }
+  .info-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+  .info-value { font-size: 0.98rem; font-weight: 600; color: var(--primary); margin-top: 4px; }
+  .summary-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    padding: 24px 32px;
+    background: #fcfcfd;
+    border-bottom: 1px solid var(--border);
+  }
+  .s-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    background: var(--card);
+  }
+  .s-card.accent { background: var(--highlight); border-color: #bfdbfe; }
+  .s-card .label { font-size: 0.82rem; color: var(--muted); }
+  .s-card .val { font-size: 1.35rem; font-weight: 700; color: var(--primary); margin-top: 6px; }
+  .s-card.accent .val { color: var(--accent); }
+  .s-card .note { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+  .section { padding: 24px 32px; }
+  .section-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .controls input, .controls select {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: #fff;
+  }
+  .controls input { flex: 1; min-width: 220px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  th {
+    background: var(--sub-bg);
+    color: var(--primary);
+    font-weight: 600;
+    text-align: left;
+    padding: 11px 12px;
+    border-top: 1px solid var(--border);
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+  }
+  th.num, td.num { text-align: right; }
+  th.center, td.center { text-align: center; }
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr.cat-header td {
+    background: #f1f5f9;
+    font-weight: 700;
+    color: var(--primary);
+    font-size: 0.95rem;
+    padding-top: 14px;
+    padding-bottom: 10px;
+  }
+  tr.subtotal td {
+    background: #f8fafc;
+    font-weight: 700;
+    color: var(--primary);
+    border-bottom: 2px solid #cbd5e1;
+  }
+  tr.option-row td { background: var(--warn-bg); }
+  .tag-opt {
+    display: inline-block;
+    background: #fef08a;
+    color: var(--warn-text);
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    margin-right: 6px;
+  }
+  .chart-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 150px 1fr 120px;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.86rem;
+  }
+  .bar-track {
+    background: var(--sub-bg);
+    height: 12px;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    background: var(--accent);
+    height: 100%;
+    border-radius: 999px;
+  }
+  .notes-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    font-size: 0.88rem;
+  }
+  .notes-box ul { padding-left: 20px; }
+  .notes-box li { margin-bottom: 6px; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .container { box-shadow: none; border: none; }
+    .controls { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>우아 인테리어 견적서 상세 내역</h1>
+      <div class="sub">분당구 불정로 195 정든 우성 609동 103호 (실측 전 견적)</div>
+    </div>
+    <div class="badge">공사기간: 1/19 시작 협의 · 3월 중순 입주 예정</div>
+  </header>
+
+  <div class="info-grid">
+    <div class="info-item">
+      <div class="info-label">시공업체 / 담당자</div>
+      <div class="info-value">우아 인테리어 · 김충현 실장 (010-3357-6447)</div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">고객명 / 연락처</div>
+      <div class="info-value">이원규 고객님 (010-3422-3174)</div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">최종 견적 금액 (VAT 별도)</div>
+      <div class="info-value">60,800,000원 (합계 60,825,000원)</div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">부가세(10%) 포함 시</div>
+      <div class="info-value">66,880,000원</div>
+    </div>
+  </div>
+
+  <div class="summary-cards">
+    <div class="s-card accent">
+      <div class="label">최종 견적 금액 (절사 후)</div>
+      <div class="val">60,800,000원</div>
+      <div class="note">V.A.T 별도 (총 공사비 × 10%)</div>
+    </div>
+    <div class="s-card">
+      <div class="label">공정별 소계 합산</div>
+      <div class="val">60,825,000원</div>
+      <div class="note">12개 대공정 소계 합계</div>
+    </div>
+    <div class="s-card">
+      <div class="label">가장 큰 비중 공정</div>
+      <div class="val">창호공사 (17.2%)</div>
+      <div class="note">10,440,000원 (KCC 로이유리 등)</div>
+    </div>
+    <div class="s-card">
+      <div class="label">주요 별도·확인 항목</div>
+      <div class="val">6건 체크 필요</div>
+      <div class="note">붙박이장, 방충망, 엘베 사용료, 우수관 등</div>
+    </div>
+  </div>
+
+  <div class="section" style="padding-bottom: 0;">
+    <div class="section-title">공정별 비용 비중 (총 60,825,000원 기준)</div>
+    <div class="chart-bars" id="chartBars"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">
+      <span>공정별 상세 내역표</span>
+    </div>
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="항목, 자재명, 비고 내용 검색 (예: 로이유리, 영림, 별도, 아이방...)">
+      <select id="catFilter">
+        <option value="ALL">전체 공정 보기 (12개)</option>
+      </select>
+      <select id="typeFilter">
+        <option value="ALL">전체 항목 (금액 포함 + 확인/옵션)</option>
+        <option value="COST">금액 산정 항목만 보기</option>
+        <option value="OPT">별도/옵션/확인 필요 항목만 보기</option>
+      </select>
+    </div>
+
+    <table id="estimateTable">
+      <thead>
+        <tr>
+          <th style="width: 14%;">대공정</th>
+          <th style="width: 15%;">세부항목</th>
+          <th style="width: 43%;">시공 내용 및 자재 사양</th>
+          <th class="center" style="width: 6%;">단위</th>
+          <th class="num" style="width: 6%;">수량</th>
+          <th class="num" style="width: 8%;">단가</th>
+          <th class="num" style="width: 8%;">금액</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="section" style="padding-top: 0;">
+    <div class="section-title">견적서 공통 비고 및 확인 필요 사항</div>
+    <div class="notes-box">
+      <ul>
+        <li><strong>실측 전 견적:</strong> 본 견적서는 실측 전 구성되었으며, 계약서 작성 이후 자재 컨택 작업이 이루어집니다.</li>
+        <li><strong>추가/변경 기준:</strong> 견적서 이외의 시공·자재 부분은 추가 비용이 발생하며, 가구는 등급·구성에 따라 금액이 변경될 수 있습니다. 자재 단종 시 동급 자재로 대체됩니다.</li>
+        <li><strong>고객 별도 진행 항목:</strong> 붙박이장 및 시스템 선반, 엘리베이터 사용료(시공일수 확정 후), 도어락/인터폰(별도 시공 가능 재확인), 고구려 방충망(선택), 광케이블 설치 시 인터넷 기사 방문 요청.</li>
+        <li><strong>실측 및 추가 협의 항목:</strong> 주방 기존 벽수전 입수전 이설(10만원), 분배기 및 온도조절기 확인, 마루 합판 소재(구정 마블러스 리브) 변경 시 +70만원, 창호 블루유리 변경 시 +30만원, 콘센트 이설·신설 개당 8만원, 세탁실·안방 창고장 외벽부 단열시공 여부, 거실 및 아이방 확장부 우수관 역류 조치 여부.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const data = [
+  { cat: "1. 철거 및 설비공사", subtotal: 6580000, items: [
+    { item: "욕실 철거 (거실)", desc: "거실 전체 철거 후 액상방수 마감 및 아덱스 2차 방수 진행 (UBR 욕실 아님 / 바닥 난방 연장 설비 없음)", unit: "식", qty: 1, price: null, amount: 1200000, opt: false },
+    { item: "욕실 철거 (안방)", desc: "안방 전체 철거 후 액상방수 마감 및 아덱스 2차 방수 진행 (UBR 욕실 아님 / 바닥 난방 연장 설비 없음)", unit: "식", qty: 1, price: null, amount: 1000000, opt: false },
+    { item: "마루 철거", desc: "기존 전체 바닥재 철거 후 바닥 샌딩작업", unit: "평", qty: 25, price: 30000, amount: 750000, opt: false },
+    { item: "가구 철거", desc: "싱크대 / 현관장 / 아이방 반침장 / 안방 발코니 창고장", unit: "식", qty: 1, price: null, amount: 700000, opt: false },
+    { item: "도어 철거", desc: "방 3, 욕실 2, 주방 발코니 도어 1 (문짝, 문틀, 문지방 제거 후 미장 마감)", unit: "개", qty: 6, price: 100000, amount: 600000, opt: false },
+    { item: "확장 설비", desc: "아이방 확장부 공간 철거 및 바닥 엑셀 난방 연장 설비, 우수관 벽면 날개 조적벽 철거 포함", unit: "식", qty: 1, price: null, amount: 1200000, opt: false },
+    { item: "주방 발코니", desc: "세탁기 배수구 및 수도 이설 설비 작업 진행", unit: "식", qty: 1, price: null, amount: 500000, opt: false },
+    { item: "주방 벽수전", desc: "주방 기존 벽수전 입수전으로 수도 이설 필요 확인 (10만원)", unit: "-", qty: null, price: null, amount: null, opt: true },
+    { item: "분배기", desc: "분배기 및 온도조절기 확인", unit: "-", qty: null, price: null, amount: null, opt: true },
+    { item: "에어컨", desc: "2IN1 에어컨 및 아이방 벽걸이 에어컨 설치 예정 (각각 1층 야외 실외기 위치 / 배관 바닥 선매립 없음)", unit: "-", qty: null, price: null, amount: null, opt: true },
+    { item: "기타 철거", desc: "현관 바닥 타일 철거, 주방 창호 벽면 덧방 / 양쪽 벽면 타일 철거", unit: "개", qty: 1, price: null, amount: 300000, opt: false },
+    { item: "기타 철거", desc: "가스 배관 철거", unit: "식", qty: 1, price: null, amount: 80000, opt: false },
+    { item: "기타 철거", desc: "천장 몰딩 / 걸레받이 전체 철거", unit: "식", qty: 1, price: null, amount: 250000, opt: false }
+  ]},
+  { cat: "2. 목공사", subtotal: 7410000, items: [
+    { item: "도어", desc: "도어 교체 - ABS 영림도어 / 9mm 문선 틀 (방 3곳, 욕실 2곳), 도무스 손잡이, 이지경첩, 액자레일, 도어스토퍼", unit: "개", qty: 5, price: 500000, amount: 2500000, opt: false },
+    { item: "도어", desc: "주방 발코니 LX 터닝도어 설치", unit: "개", qty: 1, price: null, amount: 650000, opt: false },
+    { item: "몰딩 / 걸레받이", desc: "전체 천장 몰딩 마이너스 또는 평몰딩 / 걸레받이 30mm", unit: "평", qty: 31, price: 30000, amount: 910000, opt: false },
+    { item: "가벽 및 마감", desc: "안방 가벽 시공 (블로그 상록라이프 현장 참고)", unit: "식", qty: 1, price: null, amount: 600000, opt: false },
+    { item: "가벽 및 마감", desc: "터닝도어 합판틀 마감 시공", unit: "개", qty: 1, price: null, amount: 100000, opt: false },
+    { item: "가벽 및 마감", desc: "아이방 반침장 틀, 창고장 틀 마감", unit: "식", qty: 1, price: null, amount: 200000, opt: false },
+    { item: "가벽 및 마감", desc: "안방 및 거실 커튼 박스 재시공 (철거 포함)", unit: "식", qty: 1, price: null, amount: 450000, opt: false },
+    { item: "가벽 및 마감", desc: "기타 보수 마감 (철거 후 벽면 및 천장 손상 부분 보수 / 조명 위치 합판 마감 등)", unit: "식", qty: 1, price: null, amount: 400000, opt: false },
+    { item: "확장부 단열 마감", desc: "아이방 확장부 공간 벽/천장 단열 시공 (아이소핑크 3겹 교차 시공 / 방수석고 사용)", unit: "식", qty: 1, price: null, amount: 1200000, opt: false },
+    { item: "현관부", desc: "거실 욕실쪽 정면 부분틀 가벽 시공", unit: "식", qty: 1, price: null, amount: 400000, opt: false },
+    { item: "외벽부 단열시공", desc: "세탁실 창호 외벽부 및 안방 발코니 창고장 부분 E보드 단열재 단열시공 여부 실측 때 확인", unit: "-", qty: null, price: null, amount: null, opt: true }
+  ]},
+  { cat: "3. 타일 공사", subtotal: 5250000, items: [
+    { item: "욕실 (거실)", desc: "거실 욕실 (600×600 포세린 타일)", unit: "식", qty: 1, price: null, amount: 1600000, opt: false },
+    { item: "욕실 (안방)", desc: "안방 욕실 (600×600 포세린 타일)", unit: "식", qty: 1, price: null, amount: 1300000, opt: false },
+    { item: "현관", desc: "현관 바닥 (600×600 포세린 타일) / 디딤시공", unit: "식", qty: 1, price: null, amount: 300000, opt: false },
+    { item: "주방", desc: "주방 ㄱ자 벽 (600×600 포세린 타일)", unit: "식", qty: 1, price: null, amount: 700000, opt: false },
+    { item: "발코니", desc: "거실, 안방, 주방 발코니 (300×300 자기질 타일 / 덧방시공)", unit: "개소", qty: 3, price: 450000, amount: 1350000, opt: false }
+  ]},
+  { cat: "4. 거실 욕실 공사", subtotal: 3020000, items: [
+    { item: "세면대", desc: "아메리칸스탠다드 세면대", unit: "개", qty: 1, price: null, amount: 280000, opt: false },
+    { item: "양변기", desc: "아메리칸스탠다드 투피스 초절수 양변기", unit: "개", qty: 1, price: null, amount: 350000, opt: false },
+    { item: "세면수전", desc: "니켈 수전 기준", unit: "개", qty: 1, price: null, amount: 130000, opt: false },
+    { item: "샤워수전", desc: "니켈 샤워 수전 기준 (슬라이딩 바 포함)", unit: "개", qty: 1, price: null, amount: 230000, opt: false },
+    { item: "유리 파티션", desc: "유리 파티션 (모루 유리 등 선택)", unit: "개", qty: 1, price: null, amount: 330000, opt: false },
+    { item: "젠다이", desc: "조적 젠다이 시공 (벽 끝까지 시공)", unit: "개", qty: 1, price: null, amount: 250000, opt: false },
+    { item: "욕실장", desc: "거울 플랩장 또는 거울 및 수납장 (간접조명 포함)", unit: "개", qty: 1, price: null, amount: 250000, opt: false },
+    { item: "천장", desc: "평 천장 / 조명 2인치 3개 (SMC 천장재)", unit: "식", qty: 1, price: null, amount: 250000, opt: false },
+    { item: "액세서리", desc: "니켈 수건걸이 / 휴지걸이 / 옷걸이 2개 / 스프레이건", unit: "식", qty: 1, price: null, amount: 180000, opt: false },
+    { item: "환풍기", desc: "힘펠 제로크H 제품 기준 (온풍 기능 있음)", unit: "식", qty: 1, price: null, amount: 270000, opt: false },
+    { item: "부자재 비용", desc: "본드 / 모래 / 시멘트 / 육가 / 콘센트 등 기타 부자재", unit: "식", qty: 1, price: null, amount: 200000, opt: false },
+    { item: "욕실세팅 비용", desc: "인건비", unit: "식", qty: 1, price: null, amount: 300000, opt: false }
+  ]},
+  { cat: "5. 안방 욕실 공사", subtotal: 2150000, items: [
+    { item: "세면대", desc: "필로토 또는 쿠세라 40cm대 세면대", unit: "개", qty: 1, price: null, amount: 230000, opt: false },
+    { item: "양변기", desc: "아메리칸스탠다드 투피스 초절수 양변기", unit: "개", qty: 1, price: null, amount: 350000, opt: false },
+    { item: "세면수전", desc: "니켈 샤워 겸용 세면수전", unit: "개", qty: 1, price: null, amount: 180000, opt: false },
+    { item: "젠다이", desc: "조적 젠다이 시공 (벽 끝까지 시공)", unit: "식", qty: 1, price: null, amount: 200000, opt: false },
+    { item: "욕실장", desc: "거울 플랩장 또는 거울 및 수납장 (간접조명 포함)", unit: "개", qty: 1, price: null, amount: 250000, opt: false },
+    { item: "천장", desc: "평 천장 / 조명 2인치 2개 (SMC 천장재)", unit: "식", qty: 1, price: null, amount: 220000, opt: false },
+    { item: "액세서리", desc: "니켈 수건걸이 / 휴지걸이 / 옷걸이 1개", unit: "식", qty: 1, price: null, amount: 130000, opt: false },
+    { item: "환풍기", desc: "힘펠 100LF 역류방지 전동댐퍼형", unit: "식", qty: 1, price: null, amount: 90000, opt: false },
+    { item: "부자재 비용", desc: "본드 / 모래 / 시멘트 / 육가 / 콘센트 등 기타 부자재", unit: "식", qty: 1, price: null, amount: 200000, opt: false },
+    { item: "욕실세팅 비용", desc: "인건비", unit: "식", qty: 1, price: null, amount: 300000, opt: false }
+  ]},
+  { cat: "6. 도장 공사", subtotal: 900000, items: [
+    { item: "발코니", desc: "주방, 거실, 안방 발코니 세라믹 칠", unit: "개소", qty: 3, price: 300000, amount: 900000, opt: false }
+  ]},
+  { cat: "7. 필름 공사", subtotal: 750000, items: [
+    { item: "마감", desc: "방 3, 욕실 2 9mm 문선 틀 마감", unit: "개", qty: 5, price: 100000, amount: 500000, opt: false },
+    { item: "현관 방화문", desc: "현관 방화문 내부 필름 작업 (영림, 삼성 필름 등)", unit: "식", qty: 1, price: null, amount: 250000, opt: false }
+  ]},
+  { cat: "8. 도배 공사", subtotal: 3890000, items: [
+    { item: "벽지 비용", desc: "LX 베스트 제품 (또는 개나리 로하스)", unit: "식", qty: 1, price: null, amount: 1300000, opt: false },
+    { item: "부자재 비용", desc: "풀 / 도배용본드 / 수성실리콘 / 부직포 / 반중이 등", unit: "식", qty: 1, price: null, amount: 350000, opt: false },
+    { item: "인건비", desc: "도배 인건비", unit: "품", qty: 8, price: 280000, amount: 2240000, opt: false }
+  ]},
+  { cat: "9. 바닥 공사", subtotal: 3915000, items: [
+    { item: "바닥", desc: "강마루 (동화마루/디엔메종/구정마루 등 선택) - 동화 나투진 그란데 기준 (MDF 소재)", unit: "평", qty: 27, price: 145000, amount: 3915000, opt: false },
+    { item: "바닥 옵션", desc: "합판 소재인 구정 마블러스 리브 제품 선택 시 +70만원 발생", unit: "-", qty: null, price: null, amount: null, opt: true }
+  ]},
+  { cat: "10. 창호 공사", subtotal: 10440000, items: [
+    { item: "입구방", desc: "KCC 24mm 단창", unit: "식", qty: 1, price: null, amount: 550000, opt: false },
+    { item: "주방 발코니창", desc: "KCC 26mm 단창 로이 유리 적용 (로이유리 픽스창 1개 포함)", unit: "식", qty: 1, price: null, amount: 1100000, opt: false },
+    { item: "주방창", desc: "KCC 26mm 이중창 로이 유리 적용", unit: "식", qty: 1, price: null, amount: 450000, opt: false },
+    { item: "아이방 확장방", desc: "KCC 26mm 이중창 로이 유리 적용 (벽걸이 에어컨 설치 예정 배관 타공할 공바 적용)", unit: "식", qty: 1, price: null, amount: 1140000, opt: false },
+    { item: "거실 내창", desc: "KCC 24mm 단창", unit: "식", qty: 1, price: null, amount: 1500000, opt: false },
+    { item: "거실 발코니창", desc: "KCC 26mm 단창 로이 유리 적용", unit: "식", qty: 1, price: null, amount: 2000000, opt: false },
+    { item: "안방 발코니창", desc: "KCC 26mm 단창 로이 유리 적용", unit: "식", qty: 1, price: null, amount: 1520000, opt: false },
+    { item: "안방 내창 이중창", desc: "KCC 24mm 이중창 적용", unit: "식", qty: 1, price: null, amount: 1380000, opt: false },
+    { item: "철거", desc: "기존 창호 철거", unit: "식", qty: 1, price: null, amount: 800000, opt: false },
+    { item: "기타 옵션", desc: "블루 유리로 진행 시 +30만원 발생 / 고객님 별도로 고구려 방충망 진행 가능", unit: "-", qty: null, price: null, amount: null, opt: true }
+  ]},
+  { cat: "11. 가구 공사", subtotal: 7400000, items: [
+    { item: "주방 가구", desc: "예림 도어 PET / 비브랜드 몸통 전체 E0 등급, 2800×2400 ㄱ자 + 냉장고윗장 2개 기준 (키친핏 4도어·김치냉장고 600 맞은편 별도 위치), 인덕션·프리스탠딩 얼음정수기·식기세척기 사용, LG 일반 12T 상판, 백조 GD640 스텐 싱크볼, 에페르노 니켈 수전, 600 빌트인 하이드 하츠 후드(역류 방지 전동댐퍼 장착 서비스), 상부장 하부 간접등 줄LED", unit: "식", qty: 1, price: null, amount: 5000000, opt: false },
+    { item: "현관장", desc: "예림 도어 PET / 비브랜드 몸통 전체 E0 등급 (도어 4개 기준, 하부 띄움 시공, 하부 간접등)", unit: "식", qty: 1, price: null, amount: 950000, opt: false },
+    { item: "수납 가구", desc: "붙박이장 및 시스템 선반 고객님 별도 진행", unit: "-", qty: null, price: null, amount: null, opt: true },
+    { item: "아이방 반침장", desc: "선반만 2개 설치", unit: "식", qty: 1, price: null, amount: 150000, opt: false },
+    { item: "창고장", desc: "창고장 선반 2개 도어 1개", unit: "식", qty: 1, price: null, amount: 350000, opt: false },
+    { item: "중문", desc: "베리굿도어 중문 회사 우선 3연동 미닫이 기준", unit: "식", qty: 1, price: null, amount: 950000, opt: false }
+  ]},
+  { cat: "12. 전기공사", subtotal: 4300000, items: [
+    { item: "조명", desc: "전체 플리커프리 매립형 2인치 / 간접등(주방 상부장, 욕실장, 커튼 박스, 현관장 하부 등) / 감지기, 발코니, 히든 센서등 교체 (일괄 소등, 실링팬 없음)", unit: "식", qty: 1, price: null, amount: 1200000, opt: false },
+    { item: "스위치 / 콘센트", desc: "일반 르그랑 아펠라 또는 국산제품 기준", unit: "식", qty: 1, price: null, amount: 400000, opt: false },
+    { item: "배선공사", desc: "기초 전기배선 및 자재비 / 스위치부 타공", unit: "식", qty: 1, price: null, amount: 1600000, opt: false },
+    { item: "배선공사", desc: "조명 설치", unit: "식", qty: 1, price: null, amount: 600000, opt: false },
+    { item: "배선공사", desc: "인덕션 단독 배선 (분전반 교체 유무 확인)", unit: "식", qty: 1, price: null, amount: 250000, opt: false },
+    { item: "인터넷 및 콘센트", desc: "인터넷선(현장 상황에 따라 이설 가능여부 확인, 광케이블 설치 시 고객님께서 인터넷 기사님 방문 요청) / LGU+ 브랜드 사용 예정(광케이블 아님) / 각방 3곳 신설 예정", unit: "식", qty: 1, price: null, amount: 250000, opt: false },
+    { item: "콘센트 추가 단가", desc: "콘센트 이설 및 신설 시 개당 8만원", unit: "-", qty: null, price: null, amount: null, opt: true }
+  ]},
+  { cat: "13. 기타 공사", subtotal: 4820000, items: [
+    { item: "공사 신고", desc: "공사 동의서 및 관리사무소 신고 (엘리베이터 보양 없음)", unit: "식", qty: 1, price: null, amount: 200000, opt: false },
+    { item: "확장 신고", desc: "구청 행위허가 신고비 (공사 신고만 적용 / 필증은 미완료) ※ FM으로 진행 완료 원할 시 난간대 방화판 또는 방화유리 및 감지기 설치 필요", unit: "식", qty: 1, price: null, amount: 450000, opt: false },
+    { item: "엘리베이터", desc: "엘리베이터 사용료 시공일수 확정 후 고객님 별도 비용", unit: "-", qty: null, price: null, amount: null, opt: true },
+    { item: "도어락 / 인터폰", desc: "도어락 및 인터폰 고객님 별도 시공 가능 재확인", unit: "-", qty: null, price: null, amount: null, opt: true },
+    { item: "입주 청소", desc: "입주 청소", unit: "평", qty: 31, price: 20000, amount: 620000, opt: false },
+    { item: "공과잡비", desc: "마감 / 실리콘 / 경비 / 공구손료 등 (공사 합계의 4% 적용)", unit: "식", qty: 1, price: null, amount: 2350000, opt: false },
+    { item: "폐기물", desc: "각 공정별 폐기물 처리 및 현장 정리", unit: "식", qty: 1, price: null, amount: 1200000, opt: false },
+    { item: "우수관", desc: "거실 발코니 우수관 역류 있었음 - 우수관 전문 업체를 통해 조치 시행 여부 재상의 (진행 시 아이방 확장부 우수관도 같이 의뢰)", unit: "-", qty: null, price: null, amount: null, opt: true },
+    { item: "기타 서비스", desc: "목공 액자레일 설치, 빨래건조대, 수도꼭지, 도어체크시공(정지형 또는 말발굽), 안전 걸쇠 등 기타 간단한 보수 서비스 시공", unit: "-", qty: null, price: null, amount: null, opt: false }
+  ]}
+];
+
+const fmt = n => n !== null && n !== undefined ? n.toLocaleString('ko-KR') + '원' : '-';
+const fmtNum = n => n !== null && n !== undefined ? n.toLocaleString('ko-KR') : '-';
+
+// Render chart bars
+const totalAll = data.reduce((acc, c) => acc + c.subtotal, 0);
+const sortedCats = [...data].sort((a, b) => b.subtotal - a.subtotal);
+const chartBars = document.getElementById('chartBars');
+sortedCats.forEach(c => {
+  const pct = ((c.subtotal / totalAll) * 100).toFixed(1);
+  const row = document.createElement('div');
+  row.className = 'bar-row';
+  row.innerHTML = `
+    <div style="font-weight:600; color:var(--primary);">${c.cat.replace(/^\d+\.\s*/, '')}</div>
+    <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+    <div style="text-align:right; font-variant-numeric:tabular-nums;">${fmtNum(c.subtotal)}원 (${pct}%)</div>
+  `;
+  chartBars.appendChild(row);
+});
+
+// Populate category filter
+const catFilter = document.getElementById('catFilter');
+catFilter.options[0].textContent = `전체 공정 보기 (${data.length}개)`;
+data.forEach(c => {
+  const opt = document.createElement('option');
+  opt.value = c.cat;
+  opt.textContent = `${c.cat} (${fmt(c.subtotal)})`;
+  catFilter.appendChild(opt);
+});
+
+function renderTable() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const catVal = catFilter.value;
+  const typeVal = document.getElementById('typeFilter').value;
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+
+  data.forEach(group => {
+    if (catVal !== 'ALL' && group.cat !== catVal) return;
+
+    const filteredItems = group.items.filter(it => {
+      if (typeVal === 'COST' && it.amount === null) return false;
+      if (typeVal === 'OPT' && !it.opt) return false;
+      if (!q) return true;
+      return (group.cat + ' ' + it.item + ' ' + it.desc).toLowerCase().includes(q);
+    });
+
+    if (filteredItems.length === 0) return;
+
+    const catRow = document.createElement('tr');
+    catRow.className = 'cat-header';
+    catRow.innerHTML = `<td colspan="7">${group.cat}</td>`;
+    tbody.appendChild(catRow);
+
+    filteredItems.forEach(it => {
+      const tr = document.createElement('tr');
+      if (it.opt) tr.className = 'option-row';
+      const badge = it.opt ? '<span class="tag-opt">별도/확인</span>' : '';
+      tr.innerHTML = `
+        <td style="color:var(--muted); font-size:0.84rem;">${group.cat.replace(/^\d+\.\s*/, '')}</td>
+        <td style="font-weight:600;">${it.item}</td>
+        <td>${badge}${it.desc}</td>
+        <td class="center">${it.unit}</td>
+        <td class="num">${fmtNum(it.qty)}</td>
+        <td class="num">${fmtNum(it.price)}</td>
+        <td class="num" style="font-weight:600;">${fmtNum(it.amount)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    const subRow = document.createElement('tr');
+    subRow.className = 'subtotal';
+    subRow.innerHTML = `
+      <td colspan="6" style="text-align:right;">${group.cat.replace(/^\d+\.\s*/, '')} 소계</td>
+      <td class="num">${fmtNum(group.subtotal)}</td>
+    `;
+    tbody.appendChild(subRow);
+  });
+}
+
+document.getElementById('searchInput').addEventListener('input', renderTable);
+catFilter.addEventListener('change', renderTable);
+document.getElementById('typeFilter').addEventListener('change', renderTable);
+renderTable();
+</script>
+</body>
+</html>
